@@ -1,4 +1,5 @@
 const jwt = require("jsonwebtoken");
+const getJwtSecret = require("../utils/jwtSecret");
 const Customer = require("../models/customer.model");
 
 /**
@@ -25,8 +26,8 @@ const protect = async (req, res, next) => {
       });
     }
 
-    const secret = process.env.JWT_SECRET || "shopkart_jwt_secret_key_2026_super_secure_lab01";
-    const decoded = jwt.verify(token, secret);
+    const secret = getJwtSecret();
+    const decoded = jwt.verify(token, secret, { algorithms: ["HS256"] });
 
     const customer = await Customer.findById(decoded.id).select("-password");
     if (!customer) {

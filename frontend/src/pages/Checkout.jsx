@@ -114,28 +114,7 @@ const Checkout = () => {
         rzp.open();
         setSubmitting(false);
       } else {
-        // Fallback / Automated Lab Test Verification Mode
-        const mockPaymentId = `pay_sim_${Date.now()}`;
-        const verifyRes = await apiFetch("/orders/verify-payment", {
-          method: "POST",
-          body: JSON.stringify({
-            shopKartOrderId,
-            razorpay_order_id: razorpayOrderId,
-            razorpay_payment_id: mockPaymentId,
-            razorpay_signature: "simulated_test_signature_valid"
-          })
-        });
-
-        const verifyData = await verifyRes.json();
-        if (verifyRes.ok && verifyData.success) {
-          showToast("Order placed successfully! 🎉");
-          await fetchCart();
-          await fetchOrders();
-          setCurrentOrderId(shopKartOrderId);
-          setPage("success");
-        } else {
-          showToast(verifyData.message || "Payment verification failed", "error");
-        }
+        showToast("Payment checkout is unavailable. Please try again.", "error");
         setSubmitting(false);
       }
     } catch (err) {

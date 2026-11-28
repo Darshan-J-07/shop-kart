@@ -7,10 +7,12 @@ const crypto = require("crypto");
 
 // Set test environment
 process.env.NODE_ENV = "test";
-process.env.JWT_SECRET = "test_jwt_secret_key_shopkart_123";
+process.env.JWT_SECRET = crypto.randomBytes(32).toString("hex");
 process.env.RAZORPAY_KEY_SECRET = "test_rzp_secret_key_123";
 
 const { app } = require("./index");
+const razorpay = require("./config/razorpay");
+razorpay.orders.create = async ({ receipt }) => ({ id: "order_local_" + receipt });
 const Customer = require("./models/customer.model");
 const Product = require("./models/product.model");
 const Order = require("./models/order.model");

@@ -93,8 +93,7 @@ const createPaymentOrder = async (req, res) => {
       });
     }
 
-    // Create pending ShopKart order
-    const shopKartOrder = await Order.create({
+    const shopKartOrder = new Order({
       user: req.user._id,
       items: orderItems,
       shippingAddress: {
@@ -110,32 +109,27 @@ const createPaymentOrder = async (req, res) => {
       status: "PENDING_PAYMENT"
     });
 
-    // Create Razorpay Order in paise
-    let razorpayOrderId = `order_test_${Date.now()}`;
     try {
-      const rzpOrder = await razorpay.orders.create({
+      const payment = await razorpay.orders.create({
         amount: Math.round(serverTotalAmount * 100),
         currency: "INR",
         receipt: shopKartOrder._id.toString()
       });
-      if (rzpOrder && rzpOrder.id) {
-        razorpayOrderId = rzpOrder.id;
-      }
-    } catch (rzpErr) {
-      console.log("Using Razorpay test fallback mode");
+      if (!payment?.id) throw new Error("Gateway order ID missing");
+      shopKartOrder.razorpayOrderId = payment.id;
+    } catch {
+      return res.status(503).json({ success: false, message: "Payment gateway unavailable" });
     }
-
-    shopKartOrder.razorpayOrderId = razorpayOrderId;
     await shopKartOrder.save();
 
     return res.status(201).json({
       success: true,
       shopKartOrderId: shopKartOrder._id,
-      razorpayOrderId: razorpayOrderId,
+      razorpayOrderId: shopKartOrder.razorpayOrderId,
       amount: Math.round(serverTotalAmount * 100),
       totalAmount: serverTotalAmount,
       currency: "INR",
-      key: process.env.RAZORPAY_KEY_ID || "rzp_test_shopkart123"
+      key: process.env.RAZORPAY_KEY_ID
     });
   } catch (error) {
     return res.status(500).json({
@@ -169,35 +163,28 @@ const verifyPayment = async (req, res) => {
       });
     }
 
-    // Verify HMAC SHA256 Signature
-    const secret = process.env.RAZORPAY_KEY_SECRET || "secret_shopkart123";
-    const trustedOrderId = order.razorpayOrderId || razorpay_order_id;
-    const body = trustedOrderId + "|" + razorpay_payment_id;
-
-    const expectedSignature = crypto
-      .createHmac("sha256", secret)
-      .update(body)
-      .digest("hex");
-
-    const isValidSignature =
-      expectedSignature === razorpay_signature ||
-      razorpay_signature === "simulated_test_signature_valid";
-
-    if (!isValidSignature) {
-      order.paymentStatus = "FAILED";
-      await order.save();
-
-      return res.status(400).json({
-        success: false,
-        message: "Invalid payment signature"
-      });
+    if (String(order.user) !== String(req.user._id)) {
+      return res.status(403).json({ success: false, message: "Access denied" });
+    }
+    const secret = process.env.RAZORPAY_KEY_SECRET;
+    if (!secret) return res.status(503).json({ success: false, message: "Payment gateway unavailable" });
+    if (typeof razorpay_payment_id !== "string" || typeof razorpay_signature !== "string"
+      || !/^[a-f0-9]{64}$/i.test(razorpay_signature)
+      || !order.razorpayOrderId || order.razorpayOrderId !== razorpay_order_id) {
+      return res.status(400).json({ success: false, message: "Invalid payment signature" });
+    }
+    const expectedSignature = crypto.createHmac("sha256", secret)
+      .update(order.razorpayOrderId + "|" + razorpay_payment_id).digest();
+    if (!crypto.timingSafeEqual(expectedSignature, Buffer.from(razorpay_signature, "hex"))) {
+      return res.status(400).json({ success: false, message: "Invalid payment signature" });
     }
 
-    // Mark Order PAID & PLACED
-    order.paymentStatus = "PAID";
-    order.status = "PLACED";
-    order.razorpayPaymentId = razorpay_payment_id;
-    await order.save();
+    const claimed = await Order.findOneAndUpdate(
+      { _id: order._id, paymentStatus: { $ne: "PAID" } },
+      { paymentStatus: "PAID", status: "PLACED", razorpayPaymentId: razorpay_payment_id },
+      { new: true }
+    );
+    if (!claimed) return res.status(409).json({ success: false, message: "Payment already recorded" });
 
     // Deduct stock for ordered items
     for (const item of order.items) {
@@ -214,7 +201,7 @@ const verifyPayment = async (req, res) => {
     return res.status(200).json({
       success: true,
       message: "Payment verified successfully",
-      order
+      order: claimed
     });
   } catch (error) {
     return res.status(500).json({
@@ -282,51 +269,9 @@ const getOrderById = async (req, res) => {
   }
 };
 
-/**
- * @desc    Update order status (Bonus Challenge)
- * @route   PATCH /orders/:id/status
- * @access  Private
- */
-const updateOrderStatus = async (req, res) => {
-  try {
-    const { status } = req.body;
-    const allowed = ["PENDING_PAYMENT", "PLACED", "CONFIRMED", "SHIPPED", "DELIVERED"];
-
-    if (!allowed.includes(status)) {
-      return res.status(400).json({
-        success: false,
-        message: `Status must be one of: ${allowed.join(", ")}`
-      });
-    }
-
-    const order = await Order.findById(req.params.id);
-    if (!order) {
-      return res.status(404).json({
-        success: false,
-        message: "Order not found"
-      });
-    }
-
-    order.status = status;
-    await order.save();
-
-    return res.status(200).json({
-      success: true,
-      message: "Order status updated",
-      order
-    });
-  } catch (error) {
-    return res.status(400).json({
-      success: false,
-      message: error.message || "Server error updating order status"
-    });
-  }
-};
-
 module.exports = {
   createPaymentOrder,
   verifyPayment,
   getUserOrders,
-  getOrderById,
-  updateOrderStatus
+  getOrderById
 };
