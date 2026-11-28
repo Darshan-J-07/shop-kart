@@ -10,7 +10,7 @@
 [![Live Demo](https://img.shields.io/badge/Live%20Demo-sst--mern--lab--project.vercel.app-blue?style=flat&logo=vercel)](https://sst-mern-lab-project.vercel.app/)
 [![API Status](https://img.shields.io/badge/API-shoppingkartbackend.vercel.app-000000?style=flat&logo=vercel)](https://shoppingkartbackend.vercel.app/)
 
-**ShopKart** is a production-grade, full-stack e-commerce web application engineered with the **MERN** stack (Node.js, Express.js, MongoDB/Mongoose, and React). The project demonstrates strict MVC backend architecture, end-to-end security practices, state synchronization, server-side business validation, and payment gateway integration.
+**ShopKart** is a lab, full-stack e-commerce web application engineered with the **MERN** stack (Node.js, Express.js, MongoDB/Mongoose, and React). The project demonstrates strict MVC backend architecture, end-to-end security practices, state synchronization, server-side business validation, and payment gateway integration.
 
 ---
 
@@ -365,7 +365,7 @@ When deploying your backend to Render or another hosting platform:
 - **Start Command**: `node index.js` (or `npm start`)
 - **Environment Variables**:
   - `PORT=5000` (or leave default assigned by Render)
-  - `MONGODB_URI=mongodb+srv://...`
+  - `MONGODB_URI=mongodb+srv://<host>/<database>`
   - `JWT_SECRET=your_super_secret_jwt_key`
   - `NODE_ENV=production`
   - `CLIENT_URL=https://your-frontend-app.vercel.app` (for CORS)
@@ -427,3 +427,9 @@ npm test
 This project was built for educational purposes as part of the **ShopKart Backend & Full-Stack Engineering Labs**.
 
 Distributed under the **ISC License**. Feel free to fork, customize, and extend.
+
+## Portfolio review
+
+ShopKart was developed as the Scaler School of Technology MERN lab project. Codex assisted with configuration, order authorization, payment verification and regression testing. The local tests exercise checkout with a disposable MongoDB database and an in-process payment adapter. Hosted payment processing was outside local verification. See [the engineering guide](docs/ENGINEERING_GUIDE.md).
+
+Use environment-provided credentials and restrict Atlas network access to approved clients. Rotate credentials exposed in earlier commits. The storefront requires configured Razorpay keys for checkout. Payment state, inventory updates and cart cleanup remain separate writes and need reconciliation before real-money use.

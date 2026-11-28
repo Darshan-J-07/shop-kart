@@ -9,7 +9,7 @@
 [![Tailwind CSS](https://img.shields.io/badge/Tailwind-CSS%203-38B2AC?style=flat&logo=tailwind-css&logoColor=white)](https://tailwindcss.com/)
 [![Tests](https://img.shields.io/badge/Tests-12%2F12%20Passing-brightgreen?style=flat&logo=node.js&logoColor=white)](https://nodejs.org/api/test.html)
 
-**ShopKart** is a production-grade, full-stack e-commerce web application engineered with the **MERN** stack (Node.js, Express.js, MongoDB/Mongoose, and React). The project demonstrates strict MVC backend architecture, end-to-end security practices, state synchronization, server-side business validation, and payment gateway integration.
+**ShopKart** is a lab, full-stack e-commerce web application engineered with the **MERN** stack (Node.js, Express.js, MongoDB/Mongoose, and React). The project demonstrates strict MVC backend architecture, end-to-end security practices, state synchronization, server-side business validation, and payment gateway integration.
 
 ---
 
@@ -291,11 +291,11 @@ npm install
 Verify or edit `backend/.env`:
 ```env
 PORT=5000
-MONGODB_URI=mongodb://darshanfleix_db_user:CnM3wL5LGxwMJr17@ac-arqsmdw-shard-00-00.xieu5j8.mongodb.net:27017,ac-arqsmdw-shard-00-01.xieu5j8.mongodb.net:27017,ac-arqsmdw-shard-00-02.xieu5j8.mongodb.net:27017/shopkart?ssl=true&replicaSet=atlas-t7c8mm-shard-0&authSource=admin&appName=Cluster0
-JWT_SECRET=shopkart_jwt_secret_key_2026_super_secure_lab01
+MONGODB_URI=mongodb://<host>/<database><database-user>:<database-password>@ac-arqsmdw-shard-00-00.xieu5j8.mongodb.net:27017,ac-arqsmdw-shard-00-01.xieu5j8.mongodb.net:27017,ac-arqsmdw-shard-00-02.xieu5j8.mongodb.net:27017/shopkart?ssl=true&replicaSet=atlas-t7c8mm-shard-0&authSource=admin&appName=Cluster0
+JWT_SECRET=
 NODE_ENV=development
-RAZORPAY_KEY_ID=rzp_test_shopkart123
-RAZORPAY_KEY_SECRET=secret_shopkart123
+RAZORPAY_KEY_ID=
+RAZORPAY_KEY_SECRET=
 ```
 
 ### 3. Launch the Server
