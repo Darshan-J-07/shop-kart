@@ -398,13 +398,7 @@ const initialProducts = [
 
 const getAllProducts = async (req, res) => {
   try {
-    let products = await Product.find({});
-    
-    // Auto seed or update to full ShopKart catalogue if fewer products exist
-    if (products.length < initialProducts.length || !products.some(p => p.category === "Keyboards")) {
-      await Product.deleteMany({});
-      products = await Product.insertMany(initialProducts);
-    }
+    const products = await Product.find({});
 
     return res.status(200).json({
       success: true,
@@ -414,7 +408,7 @@ const getAllProducts = async (req, res) => {
   } catch (error) {
     return res.status(500).json({
       success: false,
-      message: error.message || "Server error fetching products"
+      message: "Server error fetching products"
     });
   }
 };

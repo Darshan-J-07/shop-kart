@@ -60,6 +60,16 @@ beforeEach(async () => {
   }
 });
 
+it("reads a partial catalogue without replacing existing inventory", async () => {
+  const result = await request(app).get("/products");
+  assert.equal(result.status, 200);
+  assert.equal(result.body.count, 2);
+  assert.deepEqual(new Set(result.body.products.map(({ _id }) => _id)),
+    new Set([String(testProduct1._id), String(testProduct2._id)]));
+  assert.equal(await Product.countDocuments(), 2);
+  assert.equal((await Product.findById(testProduct1._id)).stock, testProduct1.stock);
+});
+
 describe("ShopKart Comprehensive Full-Stack API Suite (Labs 01 - 06)", () => {
 
   // Helper function to register & login a user

@@ -166,10 +166,6 @@ const ProductDisplay = ({ activeCategory }) => {
                   >
                     {product.name}
                   </h3>
-                  {/* Rating Stars */}
-                  <div className="flex items-center text-amber-500 text-xs font-bold">
-                    <span>⭐⭐⭐⭐⭐</span>
-                  </div>
                 </div>
 
                 <p className="text-[#676767] text-xs leading-relaxed line-clamp-2">
