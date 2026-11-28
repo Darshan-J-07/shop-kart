@@ -59,13 +59,9 @@ const Checkout = () => {
         return;
       }
 
-      const { shopKartOrderId, razorpayOrderId, razorpayKeyId, amount, currency } = data;
+      const { shopKartOrderId, razorpayOrderId, key: razorpayKeyId, amount, currency } = data;
 
-      // Check if Razorpay JS SDK is loaded and we have a real key or test mode
-      const hasRealRazorpay =
-        typeof window.Razorpay !== "undefined" &&
-        razorpayKeyId &&
-        !razorpayKeyId.includes("test_key");
+      const hasRealRazorpay = typeof window.Razorpay === "function" && Boolean(razorpayKeyId);
 
       if (hasRealRazorpay) {
         const options = {
@@ -94,12 +90,15 @@ const Checkout = () => {
                 setCurrentOrderId(shopKartOrderId);
                 setPage("success");
               } else {
-                showToast("Payment verification failed", "error");
+                showToast(verifyData.message || "Payment verification failed", "error");
               }
             } catch (err) {
               showToast("Error verifying payment", "error");
+            } finally {
+              setSubmitting(false);
             }
           },
+          modal: { ondismiss: () => setSubmitting(false) },
           prefill: {
             name: form.fullName,
             email: user?.email,
@@ -112,7 +111,6 @@ const Checkout = () => {
 
         const rzp = new window.Razorpay(options);
         rzp.open();
-        setSubmitting(false);
       } else {
         showToast("Payment checkout is unavailable. Please try again.", "error");
         setSubmitting(false);

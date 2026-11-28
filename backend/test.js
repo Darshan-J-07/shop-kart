@@ -2,13 +2,13 @@ const { describe, it, before, after, beforeEach } = require("node:test");
 const assert = require("node:assert");
 const request = require("supertest");
 const mongoose = require("mongoose");
-const { MongoMemoryServer } = require("mongodb-memory-server");
+const { MongoMemoryReplSet } = require("mongodb-memory-server");
 const crypto = require("crypto");
 
 // Set test environment
 process.env.NODE_ENV = "test";
 process.env.JWT_SECRET = crypto.randomBytes(32).toString("hex");
-process.env.RAZORPAY_KEY_SECRET = "test_rzp_secret_key_123";
+process.env.RAZORPAY_KEY_SECRET = crypto.randomBytes(32).toString("hex");
 
 const { app } = require("./index");
 const razorpay = require("./config/razorpay");
@@ -21,7 +21,7 @@ let mongoServer;
 let testProduct1, testProduct2;
 
 before(async () => {
-  mongoServer = await MongoMemoryServer.create();
+  mongoServer = await MongoMemoryReplSet.create({ replSet: { count: 1 } });
   const mongoUri = mongoServer.getUri();
   await mongoose.connect(mongoUri);
 });
@@ -351,6 +351,65 @@ describe("ShopKart Comprehensive Full-Stack API Suite (Labs 01 - 06)", () => {
       assert.strictEqual(ordersRes.status, 200);
       assert.strictEqual(ordersRes.body.orders.length, 1);
       assert.strictEqual(ordersRes.body.orders[0]._id.toString(), shopKartOrderId.toString());
+    });
+
+    const checkout = () => request(app).post("/orders/create-payment-order").set("Cookie", authCookie)
+      .send({ shippingAddress: {
+        fullName: "Local Test", phone: "9999900000", addressLine1: "Fixture address",
+        city: "Bengaluru", state: "Karnataka", pincode: "560001"
+      } });
+    const callback = (order) => {
+      const paymentId = "pay_local_" + order.shopKartOrderId;
+      const message = order.razorpayOrderId + "|" + paymentId;
+      return {
+        shopKartOrderId: order.shopKartOrderId, razorpay_order_id: order.razorpayOrderId,
+        razorpay_payment_id: paymentId,
+        razorpay_signature: crypto.createHmac("sha256", process.env.RAZORPAY_KEY_SECRET).update(message).digest("hex")
+      };
+    };
+    const verify = (payload, cookie = authCookie) => request(app)
+      .post("/orders/verify-payment").set("Cookie", cookie).send(payload);
+
+    it("rejects another customer and a mismatched provider order without mutating checkout", async () => {
+      const { body: order, status } = await checkout();
+      assert.equal(status, 201);
+      const payload = callback(order);
+      const other = await createAuthenticatedUser("another@example.test");
+      assert.equal((await verify(payload, other)).status, 403);
+      assert.equal((await verify({ ...payload, razorpay_order_id: "order_unrelated" })).status, 400);
+      assert.equal((await Order.findById(order.shopKartOrderId)).paymentStatus, "PENDING");
+      assert.equal((await Product.findById(testProduct1._id)).stock, 10);
+    });
+
+    it("applies one concurrent verification and preserves quantities added after checkout", async () => {
+      const { body: order, status } = await checkout();
+      assert.equal(status, 201);
+      assert.equal((await request(app).post("/cart/" + testProduct1._id).set("Cookie", authCookie)).status, 200);
+      const payload = callback(order);
+      const replies = await Promise.all([verify(payload), verify(payload)]);
+      assert.deepEqual(replies.map((reply) => reply.status).sort(), [200, 409]);
+      assert.equal((await Product.findById(testProduct1._id)).stock, 8);
+      assert.equal((await Product.findById(testProduct2._id)).stock, 4);
+      const cart = (await request(app).get("/cart").set("Cookie", authCookie)).body.cart;
+      assert.equal(cart.length, 1);
+      assert.equal(cart[0].quantity, 1);
+    });
+
+    it("rolls back earlier inventory deductions when a later item is unavailable", async () => {
+      const { body: order, status } = await checkout();
+      assert.equal(status, 201);
+      await Product.updateOne({ _id: testProduct2._id }, { stock: 0 });
+      assert.equal((await verify(callback(order))).status, 409);
+      assert.equal((await Product.findById(testProduct1._id)).stock, 10);
+      assert.equal((await Order.findById(order.shopKartOrderId)).paymentStatus, "PENDING");
+      assert.equal((await request(app).get("/cart").set("Cookie", authCookie)).body.cart.length, 2);
+    });
+
+    it("keeps the order database and cart intact when the provider cannot create an order", async (context) => {
+      context.mock.method(razorpay.orders, "create", async () => { throw new Error("Local outage fixture"); });
+      assert.equal((await checkout()).status, 503);
+      assert.equal(await Order.countDocuments(), 0);
+      assert.equal((await request(app).get("/cart").set("Cookie", authCookie)).body.cart.length, 2);
     });
 
     it("should prevent non-owner from viewing order (403 Forbidden)", async () => {

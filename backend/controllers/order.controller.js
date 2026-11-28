@@ -1,4 +1,5 @@
 const crypto = require("crypto");
+const mongoose = require("mongoose");
 const Order = require("../models/order.model");
 const Customer = require("../models/customer.model");
 const Product = require("../models/product.model");
@@ -23,14 +24,9 @@ const createPaymentOrder = async (req, res) => {
 
     const { fullName, phone, addressLine1, city, state, pincode } = shippingAddress;
 
-    if (
-      !fullName || !fullName.trim() ||
-      !phone || !phone.trim() ||
-      !addressLine1 || !addressLine1.trim() ||
-      !city || !city.trim() ||
-      !state || !state.trim() ||
-      !pincode || !pincode.trim()
-    ) {
+    if ([fullName, phone, addressLine1, city, state, pincode].some(
+      (field) => typeof field !== "string" || !field.trim() || field.length > 240
+    )) {
       return res.status(400).json({
         success: false,
         message: "All shipping address fields are required and cannot be empty"
@@ -52,9 +48,9 @@ const createPaymentOrder = async (req, res) => {
     }
 
     // Load customer cart with latest populated products
-    const user = await Customer.findById(req.user._id).populate("cart.product");
+    const user = await Customer.findById(req.user._id);
 
-    if (!user.cart || user.cart.length === 0) {
+    if (!user?.cart?.length) {
       return res.status(400).json({
         success: false,
         message: "Cart is empty"
@@ -63,10 +59,10 @@ const createPaymentOrder = async (req, res) => {
 
     // Verify stock and build historical order snapshot
     const orderItems = [];
-    let serverTotalAmount = 0;
+    let totalPaise = 0;
 
     for (const item of user.cart) {
-      const product = await Product.findById(item.product._id);
+      const product = await Product.findById(item.product);
       if (!product) {
         return res.status(400).json({
           success: false,
@@ -74,15 +70,14 @@ const createPaymentOrder = async (req, res) => {
         });
       }
 
-      if (product.stock < item.quantity) {
+      if (!Number.isSafeInteger(item.quantity) || item.quantity < 1 || product.stock < item.quantity) {
         return res.status(400).json({
           success: false,
           message: `Insufficient stock for ${product.name}. Available: ${product.stock}, requested: ${item.quantity}`
         });
       }
 
-      const itemTotal = product.price * item.quantity;
-      serverTotalAmount += itemTotal;
+      totalPaise += Math.round(product.price * 100) * item.quantity;
 
       orderItems.push({
         product: product._id,
@@ -93,6 +88,10 @@ const createPaymentOrder = async (req, res) => {
       });
     }
 
+    if (!Number.isSafeInteger(totalPaise) || totalPaise <= 0) {
+      return res.status(400).json({ success: false, message: "Invalid cart total" });
+    }
+    const serverTotalAmount = totalPaise / 100;
     const shopKartOrder = new Order({
       user: req.user._id,
       items: orderItems,
@@ -111,7 +110,7 @@ const createPaymentOrder = async (req, res) => {
 
     try {
       const payment = await razorpay.orders.create({
-        amount: Math.round(serverTotalAmount * 100),
+        amount: totalPaise,
         currency: "INR",
         receipt: shopKartOrder._id.toString()
       });
@@ -126,7 +125,7 @@ const createPaymentOrder = async (req, res) => {
       success: true,
       shopKartOrderId: shopKartOrder._id,
       razorpayOrderId: shopKartOrder.razorpayOrderId,
-      amount: Math.round(serverTotalAmount * 100),
+      amount: totalPaise,
       totalAmount: serverTotalAmount,
       currency: "INR",
       key: process.env.RAZORPAY_KEY_ID
@@ -134,7 +133,7 @@ const createPaymentOrder = async (req, res) => {
   } catch (error) {
     return res.status(500).json({
       success: false,
-      message: error.message || "Server error creating payment order"
+      message: "Server error creating payment order"
     });
   }
 };
@@ -148,7 +147,8 @@ const verifyPayment = async (req, res) => {
   try {
     const { shopKartOrderId, razorpay_order_id, razorpay_payment_id, razorpay_signature } = req.body;
 
-    if (!shopKartOrderId || !razorpay_payment_id || !razorpay_signature) {
+    if (typeof shopKartOrderId !== "string" || !mongoose.isObjectIdOrHexString(shopKartOrderId)
+      || !razorpay_payment_id || !razorpay_signature) {
       return res.status(400).json({
         success: false,
         message: "Missing payment verification parameters"
@@ -179,24 +179,38 @@ const verifyPayment = async (req, res) => {
       return res.status(400).json({ success: false, message: "Invalid payment signature" });
     }
 
-    const claimed = await Order.findOneAndUpdate(
-      { _id: order._id, paymentStatus: { $ne: "PAID" } },
-      { paymentStatus: "PAID", status: "PLACED", razorpayPaymentId: razorpay_payment_id },
-      { new: true }
-    );
-    if (!claimed) return res.status(409).json({ success: false, message: "Payment already recorded" });
+    const claimed = await mongoose.connection.transaction(async (session) => {
+      const paid = await Order.findOneAndUpdate(
+        { _id: order._id, paymentStatus: "PENDING" },
+        { paymentStatus: "PAID", status: "PLACED", razorpayPaymentId: razorpay_payment_id },
+        { new: true, session }
+      );
+      if (!paid) return null;
 
-    // Deduct stock for ordered items
-    for (const item of order.items) {
-      await Product.findByIdAndUpdate(item.product, {
-        $inc: { stock: -item.quantity }
-      });
-    }
+      for (const item of paid.items) {
+        const updated = await Product.updateOne(
+          { _id: item.product, stock: { $gte: item.quantity } },
+          { $inc: { stock: -item.quantity } },
+          { session }
+        );
+        if (!updated.modifiedCount) {
+          const error = new Error("Stock changed before verification. Payment requires reconciliation.");
+          error.statusCode = 409;
+          throw error;
+        }
+      }
 
-    // Clear user cart ONLY after successful payment verification
-    const user = await Customer.findById(req.user._id);
-    user.cart = [];
-    await user.save();
+      const user = await Customer.findById(paid.user).session(session);
+      if (!user) throw new Error("Checkout account is unavailable");
+      const quantities = new Map(paid.items.map((item) => [String(item.product), item.quantity]));
+      for (const item of user.cart) {
+        item.quantity -= quantities.get(String(item.product)) || 0;
+      }
+      user.cart = user.cart.filter((item) => item.quantity > 0);
+      await user.save({ session });
+      return paid;
+    });
+    if (!claimed) return res.status(409).json({ success: false, message: "Payment is already recorded or order is no longer pending" });
 
     return res.status(200).json({
       success: true,
@@ -204,9 +218,9 @@ const verifyPayment = async (req, res) => {
       order: claimed
     });
   } catch (error) {
-    return res.status(500).json({
+    return res.status(error.statusCode || 500).json({
       success: false,
-      message: error.message || "Server error verifying payment"
+      message: error.statusCode === 409 ? error.message : "Server error verifying payment"
     });
   }
 };
