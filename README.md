@@ -432,11 +432,12 @@ Distributed under the **ISC License**. Feel free to fork, customize, and extend.
 
 ShopKart was developed as the Scaler School of Technology MERN lab project. Codex assisted with configuration, order authorization, payment verification and regression testing. The local tests exercise checkout with a disposable MongoDB database and an in-process payment adapter. Hosted payment processing was outside local verification. See [the engineering guide](docs/ENGINEERING_GUIDE.md).
 
-Use environment-provided credentials and restrict Atlas network access to approved clients. Rotate credentials exposed in earlier commits. The storefront requires configured Razorpay keys for checkout. Payment state, inventory updates and cart cleanup remain separate writes and need reconciliation before real-money use.
+Use environment-provided credentials and restrict Atlas network access to approved clients. Rotate credentials exposed in earlier commits. The storefront requires configured Razorpay keys for checkout. Verification writes payment state, inventory and purchased cart quantities in a single MongoDB transaction. Configure a replica set or Atlas for checkout. If the gateway reports a payment after inventory becomes unavailable, reconcile it with the provider before fulfillment.
 
 For a disposable development catalogue, set `NODE_ENV=development` and a development `MONGODB_URI`, then run `npm run seed:demo --prefix backend`. Two local runs added 38 products on the first run and zero on the second. Public catalogue reads leave inventory unchanged. A regression test verifies this against a small existing catalogue.
 
-The final review passed 13 API tests and the Vite production build. Local Chromium displayed the catalogue, registered a synthetic customer and put a product into that customer's cart. Payment tests used an isolated adapter.
+The initial review passed 13 API tests. The follow-up checkout run passed eight focused tests, including four new cases for ownership, duplicates, stock rollback and provider outages. The Vite production build passed. Local Chromium displayed the catalogue, registered a synthetic customer and put a product into that customer's cart. The isolated Chromium checkout ran through the order confirmation using a fake gateway and a disposable replica set. Add the development checkout credentials only to your local environment when testing against a provider sandbox. The browser build requires Node 22.12 or newer.
 
 - [Local catalogue](docs/screenshots/local-catalogue.png)
 - [Local cart](docs/screenshots/local-cart.png)
+- [Checkout confirmation with the isolated test adapter](docs/screenshots/isolated-checkout-confirmation.png)

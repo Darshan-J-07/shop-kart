@@ -13,13 +13,13 @@ Trace `frontend/src/pages/Checkout.jsx` to `backend/routes/order.routes.js` and 
 5. **Can the server accept a bearer header?** Yes. The middleware also supports a signed bearer token when the session cookie is absent.
 6. **How are passwords stored?** The customer model hashes passwords with bcrypt before persistence.
 7. **How is total price established?** The server rereads product data and uses prices and validated cart quantities instead of accepting a client total.
-8. **How many database lookups can order assembly require?** The current loop can query per line item. There are O(n) item lookups for n distinct cart lines.
+8. **How many database lookups can order assembly require?** The current loop queries per line item. There are O(n) item lookups for n distinct cart lines.
 9. **Why prefer batching catalogue reads?** One query for all requested IDs can reduce database round trips and still check each line in memory.
 10. **How does provider order creation fail?** Missing configuration or provider failure returns a service error before a checkout order is saved.
 11. **How does signature verification work?** The server computes HMAC-SHA256 using the stored provider order ID and payment ID, then compares equal-length buffers.
 12. **Which account can verify or view an order?** The authenticated owner. Customer accounts cannot change fulfillment status.
 13. **What happens when payment is verified twice?** A conditional database update claims the payment once and the repeated request gets a conflict.
-14. **Do stock and payment updates form a transaction?** They are separate writes. A database transaction and reconciliation process would improve recovery.
+14. **Do stock and payment updates form a transaction?** A MongoDB transaction covers payment state, stock and purchased cart quantities. Provider settlement runs outside the transaction and needs reconciliation after stock conflicts.
 15. **What limits inventory accuracy under concurrency?** Checkout validates stock before payment. Concurrent orders can consume the same inventory before deduction.
 16. **What does an invalid signature change?** It leaves the pending order and cart intact so a valid callback can still be processed.
 17. **Why restrict CORS origins?** The frontend uses cookies. The API permits explicit origins and avoids granting credentialed access to arbitrary origins.
