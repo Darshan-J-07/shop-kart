@@ -59,13 +59,9 @@ const Checkout = () => {
         return;
       }
 
-      const { shopKartOrderId, razorpayOrderId, razorpayKeyId, amount, currency } = data;
+      const { shopKartOrderId, razorpayOrderId, key: razorpayKeyId, amount, currency } = data;
 
-      // Check if Razorpay JS SDK is loaded and we have a real key or test mode
-      const hasRealRazorpay =
-        typeof window.Razorpay !== "undefined" &&
-        razorpayKeyId &&
-        !razorpayKeyId.includes("test_key");
+      const hasRealRazorpay = typeof window.Razorpay === "function" && Boolean(razorpayKeyId);
 
       if (hasRealRazorpay) {
         const options = {
@@ -94,12 +90,15 @@ const Checkout = () => {
                 setCurrentOrderId(shopKartOrderId);
                 setPage("success");
               } else {
-                showToast("Payment verification failed", "error");
+                showToast(verifyData.message || "Payment verification failed", "error");
               }
             } catch (err) {
               showToast("Error verifying payment", "error");
+            } finally {
+              setSubmitting(false);
             }
           },
+          modal: { ondismiss: () => setSubmitting(false) },
           prefill: {
             name: form.fullName,
             email: user?.email,
@@ -112,30 +111,8 @@ const Checkout = () => {
 
         const rzp = new window.Razorpay(options);
         rzp.open();
-        setSubmitting(false);
       } else {
-        // Fallback / Automated Lab Test Verification Mode
-        const mockPaymentId = `pay_sim_${Date.now()}`;
-        const verifyRes = await apiFetch("/orders/verify-payment", {
-          method: "POST",
-          body: JSON.stringify({
-            shopKartOrderId,
-            razorpay_order_id: razorpayOrderId,
-            razorpay_payment_id: mockPaymentId,
-            razorpay_signature: "simulated_test_signature_valid"
-          })
-        });
-
-        const verifyData = await verifyRes.json();
-        if (verifyRes.ok && verifyData.success) {
-          showToast("Order placed successfully! 🎉");
-          await fetchCart();
-          await fetchOrders();
-          setCurrentOrderId(shopKartOrderId);
-          setPage("success");
-        } else {
-          showToast(verifyData.message || "Payment verification failed", "error");
-        }
+        showToast("Payment checkout is unavailable. Please try again.", "error");
         setSubmitting(false);
       }
     } catch (err) {

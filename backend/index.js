@@ -6,9 +6,7 @@ const cors = require("cors");
 
 dotenv.config();
 
-let MONGODB_URI =
-  process.env.MONGODB_URI ||
-  "mongodb://darshanfleix_db_user:CnM3wL5LGxwMJr17@ac-arqsmdw-shard-00-00.xieu5j8.mongodb.net:27017,ac-arqsmdw-shard-00-01.xieu5j8.mongodb.net:27017,ac-arqsmdw-shard-00-02.xieu5j8.mongodb.net:27017/shopkart?ssl=true&replicaSet=atlas-t7c8mm-shard-0&authSource=admin&appName=Cluster0";
+const MONGODB_URI = process.env.MONGODB_URI;
 
 const customerRoutes = require("./routes/customer.routes");
 const productRoutes = require("./routes/product.routes");
@@ -28,18 +26,10 @@ const allowedOrigins = [
 
 app.use(
   cors({
-    origin: (origin, callback) => {
-      // Allow requests with no origin (like mobile apps, curl, or Postman)
-      if (!origin || allowedOrigins.includes(origin) || allowedOrigins.some(o => origin.startsWith(o))) {
-        callback(null, true);
-      } else {
-        callback(null, true); // Permissive for evaluation / cross-deployment
-      }
-    },
+    origin: allowedOrigins,
     credentials: true
   })
 );
-app.options("*", cors());
 
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
@@ -50,7 +40,8 @@ let dbConnectionPromise = null;
 
 const ensureDbConnection = async (req, res, next) => {
   if (req.path === "/") return next();
-  if (mongoose.connection.readyState >= 1) return next();
+  if (mongoose.connection.readyState === 1) return next();
+  if (!MONGODB_URI) return res.status(503).json({ success: false, message: "Database configuration is unavailable" });
   try {
     if (!dbConnectionPromise) {
       dbConnectionPromise = mongoose.connect(MONGODB_URI, {
@@ -61,12 +52,8 @@ const ensureDbConnection = async (req, res, next) => {
     next();
   } catch (err) {
     dbConnectionPromise = null;
-    console.error("MongoDB connection failed:", err.message);
-    return res.status(500).json({
-      success: false,
-      message: "Database connection failed. Please ensure 0.0.0.0/0 is whitelisted in MongoDB Atlas Network Access.",
-      error: err.message
-    });
+    console.error("MongoDB connection failed:", err.name);
+    return res.status(503).json({ success: false, message: "Database is unavailable" });
   }
 };
 
@@ -103,33 +90,14 @@ app.use((err, req, res, next) => {
 });
 
 const PORT = process.env.PORT || 5000;
-let server;
-
-const startServer = async () => {
-  if (process.env.NODE_ENV !== "test" && !process.env.VERCEL) {
-    try {
-      await mongoose.connect(MONGODB_URI, { serverSelectionTimeoutMS: 10000 });
-      console.log("Connected to MongoDB Atlas cluster successfully");
-    } catch (err) {
-      console.log("Starting in-memory MongoDB fallback...");
-      try {
-        const { MongoMemoryServer } = require("mongodb-memory-server");
-        const mongoMemoryServer = await MongoMemoryServer.create();
-        MONGODB_URI = mongoMemoryServer.getUri();
-        await mongoose.connect(MONGODB_URI);
-        console.log("Connected to in-memory MongoDB");
-      } catch (memErr) {
-        console.error("MongoDB start failed:", memErr.message);
-      }
-    }
-
-    server = app.listen(PORT, "0.0.0.0", () => {
-      console.log(`ShopKart Backend REST API running on port ${PORT}`);
-    });
+if (require.main === module && !process.env.VERCEL) {
+  if (!MONGODB_URI) {
+    console.error("Set MONGODB_URI before starting ShopKart.");
+    process.exitCode = 1;
+  } else {
+    app.listen(PORT, "0.0.0.0", () => console.log("ShopKart API listening on port", PORT));
   }
-};
-
-startServer();
+}
 
 module.exports = app;
 module.exports.app = app;

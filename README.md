@@ -10,7 +10,7 @@
 [![Live Demo](https://img.shields.io/badge/Live%20Demo-sst--mern--lab--project.vercel.app-blue?style=flat&logo=vercel)](https://sst-mern-lab-project.vercel.app/)
 [![API Status](https://img.shields.io/badge/API-shoppingkartbackend.vercel.app-000000?style=flat&logo=vercel)](https://shoppingkartbackend.vercel.app/)
 
-**ShopKart** is a production-grade, full-stack e-commerce web application engineered with the **MERN** stack (Node.js, Express.js, MongoDB/Mongoose, and React). The project demonstrates strict MVC backend architecture, end-to-end security practices, state synchronization, server-side business validation, and payment gateway integration.
+**ShopKart** is a lab, full-stack e-commerce web application engineered with the **MERN** stack (Node.js, Express.js, MongoDB/Mongoose, and React). The project demonstrates strict MVC backend architecture, end-to-end security practices, state synchronization, server-side business validation, and payment gateway integration.
 
 ---
 
@@ -365,7 +365,7 @@ When deploying your backend to Render or another hosting platform:
 - **Start Command**: `node index.js` (or `npm start`)
 - **Environment Variables**:
   - `PORT=5000` (or leave default assigned by Render)
-  - `MONGODB_URI=mongodb+srv://...`
+  - `MONGODB_URI=mongodb+srv://<host>/<database>`
   - `JWT_SECRET=your_super_secret_jwt_key`
   - `NODE_ENV=production`
   - `CLIENT_URL=https://your-frontend-app.vercel.app` (for CORS)
@@ -427,3 +427,17 @@ npm test
 This project was built for educational purposes as part of the **ShopKart Backend & Full-Stack Engineering Labs**.
 
 Distributed under the **ISC License**. Feel free to fork, customize, and extend.
+
+## Portfolio review
+
+ShopKart was developed as the Scaler School of Technology MERN lab project. The local tests exercise checkout with a disposable MongoDB database and an in-process payment adapter. Hosted payment processing was outside local verification. See [the engineering guide](docs/ENGINEERING_GUIDE.md).
+
+Use environment-provided credentials and restrict Atlas network access to approved clients. Rotate credentials exposed in earlier commits. The storefront requires configured Razorpay keys for checkout. Verification writes payment state, inventory and purchased cart quantities in a single MongoDB transaction. Configure a replica set or Atlas for checkout. If the gateway reports a payment after inventory becomes unavailable, reconcile it with the provider before fulfillment.
+
+For a disposable development catalogue, set `NODE_ENV=development` and a development `MONGODB_URI`, then run `npm run seed:demo --prefix backend`. Two local runs added 38 products on the first run and zero on the second. Public catalogue reads leave inventory unchanged. A regression test verifies this against a small existing catalogue.
+
+The initial review passed 13 API tests. The follow-up checkout run passed eight focused tests, including four new cases for ownership, duplicates, stock rollback and provider outages. The Vite production build passed. Local Chromium displayed the catalogue, registered a synthetic customer and put a product into that customer's cart. The isolated Chromium checkout ran through the order confirmation using a fake gateway and a disposable replica set. Add the development checkout credentials only to your local environment when testing against a provider sandbox. The browser build requires Node 22.12 or newer.
+
+- [Local catalogue](docs/screenshots/local-catalogue.png)
+- [Local cart](docs/screenshots/local-cart.png)
+- [Checkout confirmation with the isolated test adapter](docs/screenshots/isolated-checkout-confirmation.png)

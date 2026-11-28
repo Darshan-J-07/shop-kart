@@ -1,8 +1,11 @@
 const Razorpay = require("razorpay");
 
-const razorpay = new Razorpay({
-  key_id: process.env.RAZORPAY_KEY_ID || "rzp_test_shopkart123",
-  key_secret: process.env.RAZORPAY_KEY_SECRET || "secret_shopkart123"
-});
-
-module.exports = razorpay;
+module.exports = {
+  orders: {
+    create(options) {
+      const { RAZORPAY_KEY_ID: key_id, RAZORPAY_KEY_SECRET: key_secret } = process.env;
+      if (!key_id || !key_secret) throw new Error("Razorpay is not configured");
+      return new Razorpay({ key_id, key_secret }).orders.create(options);
+    }
+  }
+};

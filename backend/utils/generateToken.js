@@ -1,4 +1,5 @@
 const jwt = require("jsonwebtoken");
+const getJwtSecret = require("./jwtSecret");
 
 /**
  * Generates a JWT token for a customer and sets it as an HttpOnly cookie.
@@ -7,7 +8,7 @@ const jwt = require("jsonwebtoken");
  * @returns {string} - Generated JWT token
  */
 const generateToken = (res, userId) => {
-  const secret = process.env.JWT_SECRET || "shopkart_jwt_secret_key_2026_super_secure_lab01";
+  const secret = getJwtSecret();
   
   const token = jwt.sign({ id: userId }, secret, {
     expiresIn: "7d"
