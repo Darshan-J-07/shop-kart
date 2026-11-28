@@ -430,7 +430,7 @@ Distributed under the **ISC License**. Feel free to fork, customize, and extend.
 
 ## Portfolio review
 
-ShopKart was developed as the Scaler School of Technology MERN lab project. Codex assisted with configuration, order authorization, payment verification and regression testing. The local tests exercise checkout with a disposable MongoDB database and an in-process payment adapter. Hosted payment processing was outside local verification. See [the engineering guide](docs/ENGINEERING_GUIDE.md).
+ShopKart was developed as the Scaler School of Technology MERN lab project. The local tests exercise checkout with a disposable MongoDB database and an in-process payment adapter. Hosted payment processing was outside local verification. See [the engineering guide](docs/ENGINEERING_GUIDE.md).
 
 Use environment-provided credentials and restrict Atlas network access to approved clients. Rotate credentials exposed in earlier commits. The storefront requires configured Razorpay keys for checkout. Verification writes payment state, inventory and purchased cart quantities in a single MongoDB transaction. Configure a replica set or Atlas for checkout. If the gateway reports a payment after inventory becomes unavailable, reconcile it with the provider before fulfillment.
 

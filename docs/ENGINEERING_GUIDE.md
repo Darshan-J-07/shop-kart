@@ -33,5 +33,3 @@ Trace `frontend/src/pages/Checkout.jsx` to `backend/routes/order.routes.js` and 
 - [ ] Trace account signup, wishlisting and an order through the actual routes.
 - [ ] Explain signature checking, order ownership and the remaining transaction boundary.
 - [ ] Explain the test fixture and how it differs from a provider sandbox.
-
-Guide prepared with Codex assistance. Be explicit about which contributions you originally implemented and which you reviewed or developed with assistance.
