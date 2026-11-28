@@ -433,3 +433,10 @@ Distributed under the **ISC License**. Feel free to fork, customize, and extend.
 ShopKart was developed as the Scaler School of Technology MERN lab project. Codex assisted with configuration, order authorization, payment verification and regression testing. The local tests exercise checkout with a disposable MongoDB database and an in-process payment adapter. Hosted payment processing was outside local verification. See [the engineering guide](docs/ENGINEERING_GUIDE.md).
 
 Use environment-provided credentials and restrict Atlas network access to approved clients. Rotate credentials exposed in earlier commits. The storefront requires configured Razorpay keys for checkout. Payment state, inventory updates and cart cleanup remain separate writes and need reconciliation before real-money use.
+
+For a disposable development catalogue, set `NODE_ENV=development` and a development `MONGODB_URI`, then run `npm run seed:demo --prefix backend`. Two local runs added 38 products on the first run and zero on the second. Public catalogue reads leave inventory unchanged. A regression test verifies this against a small existing catalogue.
+
+The final review passed 13 API tests and the Vite production build. Local Chromium displayed the catalogue, registered a synthetic customer and put a product into that customer's cart. Payment tests used an isolated adapter.
+
+- [Local catalogue](docs/screenshots/local-catalogue.png)
+- [Local cart](docs/screenshots/local-cart.png)
